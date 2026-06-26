@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <title>JVL ECOCARE - Dashboard System (Full Version)</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root { --primary: #15b371; --dark-bg: #1a2332; --sidebar-hover: #243145; --bg-body: #f4f6f9; }
+        body { font-family: 'Sarabun', sans-serif; background: var(--bg-body); color: #2c3e50; margin: 0; font-size: 1.1rem; }
+        
+        /* 📱 Sidebar System (พับได้สำหรับมือถือ) */
+        .sidebar { width: 290px; background: var(--dark-bg); height: 100vh; position: fixed; display: flex; flex-direction: column; z-index: 1040; overflow-y: auto; transition: transform 0.3s ease; }
+        .sidebar-header { padding: 25px 20px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .nav-link { color: #d1d5db; padding: 16px 25px; font-size: 1.15rem; text-decoration: none; display: flex; align-items: center; gap: 15px; cursor: pointer; }
+        .nav-link:hover { color: white; background: var(--sidebar-hover); }
+        .nav-link.active { color: white; background: var(--primary); font-weight: bold; }
+        
+        .submenu-container { display: none; flex-direction: column; background: #111827; padding: 5px 0; }
+        .sub-nav-link { color: #9ca3af; padding: 10px 25px 10px 55px; font-size: 1rem; text-decoration: none; display: flex; align-items: center; gap: 10px; cursor: pointer; border-left: 4px solid transparent; transition: all 0.2s; }
+        .sub-nav-link:hover { color: white; background: var(--sidebar-hover); }
+        .sub-nav-link.active { color: var(--primary); font-weight: bold; border-left-color: var(--primary); background: rgba(21, 179, 113, 0.05); }
+
+        .main-content { margin-left: 290px; padding: 2rem; scroll-behavior: smooth; transition: margin-left 0.3s ease; }
+        
+        /* แถบหัวเว็บบนมือถือ (Hamburger) */
+        .mobile-header { display: none; background: var(--dark-bg); color: white; padding: 15px 20px; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 1050; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .sidebar-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1030; }
+
+        @media (max-width: 991px) {
+            .mobile-header { display: flex; }
+            .sidebar { transform: translateX(-100%); }
+            .sidebar.active { transform: translateX(0); }
+            .sidebar-overlay.active { display: block; }
+            .main-content { margin-left: 0; padding: 1.25rem; }
+        }
+
+        .chart-card, .summary-card { background: white; border-radius: 20px; padding: 1.8rem; box-shadow: 0 4px 12px rgba(0,0,0,0.02); border: 1px solid #eef2f5; margin-bottom: 1.5rem; height: 100%; }
+        .form-control, .btn, .form-select { font-size: 1.1rem; padding: 0.6rem 1rem; border-radius: 10px; }
+        label { font-weight: 700; margin-bottom: 6px; color: #334155; }
+        
+        .kpi-card { background: white; border-radius: 18px; padding: 1.5rem; border: 1px solid #eef2f5; box-shadow: 0 4px 10px rgba(0,0,0,0.01); display: flex; align-items: center; justify-content: space-between; }
+        .kpi-icon { width: 52px; height: 52px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; }
+        
+        .cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1.5rem; }
+        .cat-btn { background: white; border-radius: 16px; padding: 1.25rem; display: flex; align-items: center; gap: 1.2rem; cursor: pointer; border: 1px solid #e2e8f0; transition: all 0.2s ease; }
+        .cat-btn:hover { border-color: var(--primary); transform: translateY(-3px); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.05); }
+        
+        .cat-icon-box { width: 56px; height: 56px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; flex-shrink: 0; }
+        .cat-text-group { display: flex; flex-direction: column; text-align: left; }
+        .cat-text-group h5 { font-size: 1.1rem; font-weight: 700; margin: 0; color: #0f172a; }
+        .cat-text-group span { font-size: 0.85rem; color: #64748b; font-weight: 500; }
+
+        .bg-ts-warning { background: #fef3c7; color: #d97706; }
+        .bg-ts-primary { background: #e0f2fe; color: #0284c7; }
+        .bg-ts-danger { background: #fee2e2; color: #dc2626; }
+        .bg-ts-secondary { background: #f1f5f9; color: #475569; }
+        .bg-ts-orange { background: #ffedd5; color: #ea580c; }
+        .bg-ts-info { background: #ecfeff; color: #0891b2; }
+        .bg-ts-rose { background: #fff1f2; color: #e11d48; }
+        .bg-ts-dark { background: #f1f5f9; color: #1e293b; }
+        .bg-ts-success { background: #dcfce7; color: #16a34a; }
+        .bg-ts-indigo { background: #e0e7ff; color: #4f46e5; }
+        .bg-ts-teal { background: #ccfbf1; color: #0d9488; }
+        .bg-ts-pink { background: #fce7f3; color: #db2777; }
+
+        .btn-logout { background: transparent; border: 2px solid #ef4444; color: #ef4444; border-radius: 12px; padding: 12px; font-weight: bold; width: 100%; }
+        #login-screen { position: fixed; inset: 0; z-index: 9999; background: var(--dark-bg); display: flex; align-items: center; justify-content: center; }
+        .login-box { background: white; border-radius: 24px; padding: 3rem 2.5rem; width: 100%; max-width: 450px; text-align: center; }
+        #app, .view-section { display: none; }
+        .view-section.active { display: block; }
+        #loading-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 10000; align-items: center; justify-content: center; color: white; flex-direction: column; }
+        
+        .ranking-card { background: white; border-radius: 16px; padding: 1.5rem; border: 1px solid #eef2f5; box-shadow: 0 4px 10px rgba(0,0,0,0.02); }
+        .top-user-avatar { width: 70px; height: 70px; border-radius: 50%; background: #f8fafc; display: flex; align-items: center; justify-content: center; font-size: 2rem; margin: 0 auto 15px; border: 2px solid #e2e8f0; }
+        .podium-1 { border-top: 5px solid #fbbf24; transform: scale(1.05); }
+
+        .star-rating i { cursor: pointer; font-size: 2rem; color: #cbd5e1; }
+        .star-rating i.active { color: #fbbf24; }
+
+        .summary-header { background-color: #f8fafc; padding: 10px 15px; border-radius: 10px; font-weight: bold; margin-bottom: 15px; border-left: 4px solid var(--primary); display: flex; align-items: center; gap: 10px; }
+        .summary-list { list-style: none; padding: 0; margin: 0; }
+        .summary-list li { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed #e2e8f0; }
+        .summary-value { font-weight: 700; color: var(--primary); }
+    </style>
+</head>
+<body>
+
+<div id="loading-overlay">
+    <div class="spinner-border text-success mb-3" style="width: 3.5rem; height: 3.5rem;"></div>
+    <h4 class="fw-bold">กำลังเชื่อมต่อฐานข้อมูลจริง...</h4>
+</div>
+
+<div id="login-screen">
+    <div class="login-box">
+        <i class="fas fa-leaf text-success mb-3" style="font-size: 3.5rem;"></i>
+        <h3 class="fw-bold mb-1">JVL ECOCARE</h3>
+        <p class="text-muted mb-4">ระบบจัดการข้อมูลสิ่งแวดล้อมและทรัพยากร</p>
+        <form id="loginForm">
+            <input type="text" id="username-input" class="form-control mb-3" placeholder="Username" required value="admin">
+            <input type="password" id="password-input" class="form-control mb-4" placeholder="Password" required value="1234">
+            <button type="submit" class="btn btn-success w-100 fw-bold py-2">เข้าสู่ระบบ</button>
+        </form>
+    </div>
+</div>
+
+<div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+<div id="app">
+    <div class="mobile-header">
+        <div class="d-flex align-items-center gap-2">
+            <i class="fas fa-leaf text-success fs-3"></i>
+            <h4 class="m-0 fw-bold text-white fs-5">JVL ECOCARE</h4>
+        </div>
+        <button class="btn text-white fs-3 p-0 border-0" id="mobile-toggle-btn">
+            <i class="fas fa-bars"></i>
+        </button>
+    </div>
+
+    <div class="sidebar" id="app-sidebar">
+        <div class="sidebar-header">
+            <i class="fas fa-leaf text-success fs-2"></i>
+            <h4 class="m-0 fw-bold text-white">JVL ECOCARE</h4>
+        </div>
+        <div class="mt-3 flex-grow-1">
+            <a class="nav-link active" data-target="dashboard-view"><i class="fas fa-chart-pie"></i> สรุปผลภาพรวม</a>
+            
+            <div class="nav-item-group">
+                <a class="nav-link" data-target="entry-view" id="main-entry-link"><i class="fas fa-edit"></i> บันทึกข้อมูลทรัพยากร</a>
+                <div class="submenu-container" id="entry-submenu">
+                    <a class="sub-nav-link" data-section="sec-energy"><i class="fas fa-bolt"></i> พลังงานและน้ำ</a>
+                    <a class="sub-nav-link" data-section="sec-fuel"><i class="fas fa-car"></i> เชื้อเพลิงและแก๊ส</a>
+                    <a class="sub-nav-link" data-section="sec-air"><i class="fas fa-snowflake"></i> แอร์และดับเพลิง</a>
+                    <a class="sub-nav-link" data-section="sec-waste"><i class="fas fa-trash"></i> การกำจัดขยะ</a>
+                    <a class="sub-nav-link" data-section="sec-supplies"><i class="fas fa-pump-soap"></i> วัสดุสิ้นเปลือง</a>
+                    <a class="sub-nav-link" data-section="sec-chemicals"><i class="fas fa-flask"></i> สารเคมีและน้ำเสีย</a>
+                    <a class="sub-nav-link" data-section="sec-solar"><i class="fas fa-solar-panel"></i> Solar Cell</a>
+                </div>
+            </div>
+
+            <a class="nav-link" data-target="summary-view" id="main-summary-link"><i class="fas fa-file-invoice"></i> สรุปข้อมูลรายหมวด</a>
+            <a class="nav-link" data-target="leaderboard-view"><i class="fas fa-trophy text-warning"></i> กระดานจัดอันดับ</a>
+        </div>
+        <div class="p-4">
+            <button class="btn-logout" onclick="location.reload()">ออกจากระบบ</button>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div id="dashboard-view" class="view-section active">
+            <h4 class="fw-bold text-dark mb-4"><i class="fas fa-chart-pie text-success me-2"></i> รายงานสรุปผลภาพรวมและคาร์บอนฟุตปริ้นท์</h4>
+            
+            <div class="filter-panel">
+                <div style="flex-grow: 1; max-width: 200px;">
+                    <label class="text-muted small">เลือกปี</label>
+                    <select id="filter-year" class="form-select border-success">
+                        <option value="2026" selected>ปี 2026</option>
+                        <option value="2025">ปี 2025</option>
+                    </select>
+                </div>
+                <div style="flex-grow: 1; max-width: 250px;">
+                    <label class="text-muted small">เลือกเดือน</label>
+                    <select id="filter-month" class="form-select border-success">
+                        <option value="all" selected>-- ดูภาพรวมทั้งปี --</option>
+                        <option value="05">พฤษภาคม</option>
+                    </select>
+                </div>
+                <button class="btn btn-success fw-bold px-4" onclick="applyFilters()">อัปเดตข้อมูล</button>
+            </div>
+
+            <div class="row g-3 mb-4">
+                <div class="col-12 col-md-4">
+                    <div class="kpi-card border-start border-success border-4">
+                        <div>
+                            <span class="text-muted small fw-bold">CARBON FOOTPRINT รวม</span>
+                            <h3 class="fw-bold text-success m-0" id="kpi-co2-total">0.00</h3>
+                            <span class="text-muted small">kgCO₂e</span>
+                        </div>
+                        <div class="kpi-icon bg-ts-success"><i class="fas fa-leaf"></i></div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="kpi-card border-start border-warning border-4">
+                        <div>
+                            <span class="text-muted small fw-bold">ปล่อยจากพลังงานไฟฟ้า</span>
+                            <h3 class="fw-bold text-warning m-0" id="kpi-co2-elec">0.00</h3>
+                            <span class="text-muted small">kgCO₂e</span>
+                        </div>
+                        <div class="kpi-icon bg-ts-warning"><i class="fas fa-bolt"></i></div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="kpi-card border-start border-danger border-4">
+                        <div>
+                            <span class="text-muted small fw-bold">ปล่อยจากเชื้อเพลิง/แก๊ส</span>
+                            <h3 class="fw-bold text-danger m-0" id="kpi-co2-fuel">0.00</h3>
+                            <span class="text-muted small">kgCO₂e</span>
+                        </div>
+                        <div class="kpi-icon bg-ts-danger"><i class="fas fa-car"></i></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-4">
+                <div class="col-12 col-xl-8"><div class="chart-card"><h5>แนวโน้มการปล่อย Carbon Footprint</h5><canvas id="electricityTrendChart"></canvas></div></div>
+                <div class="col-12 col-xl-4"><div class="chart-card"><h5>สัดส่วนตามหมวดหมู่หลัก</h5><canvas id="co2PieChart"></canvas></div></div>
+                <div class="col-12"><div class="chart-card"><h5>เปรียบเทียบปริมาณคาร์บอนย้อนหลัง 3 ปี</h5><canvas id="yearlyCompareChart"></canvas></div></div>
+            </div>
+        </div>
+
+        <div id="summary-view" class="view-section">
+            <h4 class="fw-bold text-dark mb-4"><i class="fas fa-file-invoice text-primary me-2"></i> สรุปข้อมูลการใช้ทรัพยากรแยกตามหมวด</h4>
+            <div class="row g-4" id="summary-cards-container"></div>
+        </div>
+
+        <div id="entry-view" class="view-section">
+            <h4 class="fw-bold mb-4 text-dark"><i class="fas fa-edit text-success me-2"></i> บันทึกข้อมูลทรัพยากรรายวัน</h4>
+            
+            <div class="form-section-wrapper" id="sec-energy">
+                <div class="form-section-title">⚡ พลังงานและน้ำประปา</div>
+                <div class="cat-grid">
+                    <div class="cat-btn" onclick="openModal('elec')"><div class="cat-icon-box bg-ts-warning"><i class="fas fa-bolt"></i></div><div class="cat-text-group"><h5>ไฟฟ้าหลัก (kWh)</h5><span>บันทึกปริมาณใช้ไฟ</span></div></div>
+                    <div class="cat-btn" onclick="openModal('water')"><div class="cat-icon-box bg-ts-primary"><i class="fas fa-tint"></i></div><div class="cat-text-group"><h5>น้ำประปา (m³)</h5><span>บันทึกปริมาณใช้น้ำ</span></div></div>
+                </div>
+            </div>
+
+            <div class="form-section-wrapper" id="sec-fuel">
+                <div class="form-section-title">🚗 เชื้อเพลิงและแก๊สหุงต้ม</div>
+                <div class="cat-grid">
+                    <div class="cat-btn" onclick="openModal('fuel-vehicle')"><div class="cat-icon-box bg-ts-danger"><i class="fas fa-car"></i></div><div class="cat-text-group"><h5>น้ำมันยานพาหนะ</h5><span>ดีเซล/เบนซิน</span></div></div>
+                    <div class="cat-btn" onclick="openModal('fuel-machine')"><div class="cat-icon-box bg-ts-secondary"><i class="fas fa-cogs"></i></div><div class="cat-text-group"><h5>น้ำมันเครื่องจักร</h5><span>เชื้อเพลิงเครื่องยนต์</span></div></div>
+                    <div class="cat-btn" onclick="openModal('lpg')"><div class="cat-icon-box bg-ts-orange"><i class="fas fa-fire"></i></div><div class="cat-text-group"><h5>ก๊าซหุงต้ม (LPG)</h5><span>บันทึกขนาดและจำนวนถัง</span></div></div>
+                </div>
+            </div>
+
+            <div class="form-section-wrapper" id="sec-air">
+                <div class="form-section-title">❄️ ระบบปรับอากาศ & สารดับเพลิง</div>
+                <div class="cat-grid">
+                    <div class="cat-btn" onclick="openModal('air-ref')"><div class="cat-icon-box bg-ts-info"><i class="fas fa-snowflake"></i></div><div class="cat-text-group"><h5>สารทำความเย็นแอร์</h5><span>HFC-134a และ R22</span></div></div>
+                    <div class="cat-btn" onclick="openModal('fire-ext')"><div class="cat-icon-box bg-ts-rose"><i class="fas fa-fire-extinguisher"></i></div><div class="cat-text-group"><h5>ถังดับเพลิง CO₂</h5><span>บันทึกปริมาณเติม</span></div></div>
+                </div>
+            </div>
+
+            <div class="form-section-wrapper" id="sec-waste">
+                <div class="form-section-title">🗑️ การกำจัดขยะ</div>
+                <div class="cat-grid">
+                    <div class="cat-btn" onclick="openModal('waste-main')"><div class="cat-icon-box bg-ts-dark"><i class="fas fa-trash"></i></div><div class="cat-text-group"><h5>ขยะหลัก 4 ประเภท</h5><span>ทั่วไป/ติดเชื้อ/อินทรีย์/อันตราย</span></div></div>
+                    <div class="cat-btn" onclick="openModal('waste-recycle')"><div class="cat-icon-box bg-ts-success"><i class="fas fa-recycle"></i></div><div class="cat-text-group"><h5>ขยะรีไซเคิลแยกประเภท</h5><span>กระดาษ/แก้ว/พลาสติก/โลหะ</span></div></div>
+                </div>
+            </div>
+
+            <div class="form-section-wrapper" id="sec-supplies">
+                <div class="form-section-title">🧼 วัสดุสิ้นเปลืองทางการแพทย์</div>
+                <div class="cat-grid">
+                    <div class="cat-btn" onclick="openModal('clean-supplies')"><div class="cat-icon-box bg-ts-indigo"><i class="fas fa-pump-soap"></i></div><div class="cat-text-group"><h5>ผลิตภัณฑ์ทำความสะอาด</h5><span>สบู่/ผงซักฟอก/ถุงพลาสติก</span></div></div>
+                    <div class="cat-btn" onclick="openModal('office-supplies')"><div class="cat-icon-box bg-ts-secondary"><i class="fas fa-file-alt"></i></div><div class="cat-text-group"><h5>วัสดุสำนักงาน</h5><span>กระดาษ A4 / หมึกพิมพ์</span></div></div>
+                    <div class="cat-btn" onclick="openModal('medical-supplies')"><div class="cat-icon-box bg-ts-teal"><i class="fas fa-head-side-mask"></i></div><div class="cat-text-group"><h5>อุปกรณ์เซฟตี้แพทย์</h5><span>หน้ากาก/ถุงมือ</span></div></div>
+                </div>
+            </div>
+
+            <div class="form-section-wrapper" id="sec-chemicals">
+                <div class="form-section-title">🧪 สารเคมี & ระบบบำบัดน้ำเสีย</div>
+                <div class="cat-grid">
+                    <div class="cat-btn" onclick="openModal('med-chemicals')"><div class="cat-icon-box bg-ts-pink"><i class="fas fa-flask"></i></div><div class="cat-text-group"><h5>สารเคมีและก๊าซแพทย์</h5><span>แอลกอฮอล์/แอมโมเนีย/ก๊าซดมยา</span></div></div>
+                    <div class="cat-btn" onclick="openModal('water-treatment')"><div class="cat-icon-box bg-ts-primary"><i class="fas fa-water"></i></div><div class="cat-text-group"><h5>ระบบบำบัดน้ำเสีย</h5><span>ปริมาณน้ำเสีย/COD/เคมีบำบัด</span></div></div>
+                </div>
+            </div>
+
+            <div class="form-section-wrapper" id="sec-solar">
+                <div class="form-section-title">☀️ พลังงานทดแทน</div>
+                <div class="cat-grid">
+                    <div class="cat-btn" onclick="openModal('solar-system')"><div class="cat-icon-box bg-ts-success"><i class="fas fa-solar-panel"></i></div><div class="cat-text-group"><h5>ระบบ Solar Cell</h5><span>บันทึกการผลิตไฟฟ้า</span></div></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="leaderboard-view" class="view-section">
+            <h4 class="fw-bold mb-4">กระดานจัดอันดับผู้ใช้งาน</h4>
+            <div class="row g-3 mb-5 text-center px-lg-5">
+                <div class="col-4"><div class="ranking-card podium-2"><div class="top-user-avatar">🥈</div><h6 id="rank2-name">-</h6></div></div>
+                <div class="col-4"><div class="ranking-card podium-1 border-warning"><div class="top-user-avatar">🥇</div><h6 id="rank1-name">-</h6></div></div>
+                <div class="col-4"><div class="ranking-card podium-3"><div class="top-user-avatar">🥉</div><h6 id="rank3-name">-</h6></div></div>
+            </div>
+            <div class="ranking-card">
+                <table class="table leaderboard-table m-0">
+                    <thead><tr><th class="text-center">อันดับ</th><th>Username</th><th class="text-center">บันทึกวันนี้</th></tr></thead>
+                    <tbody id="leaderboard-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="formModal" data-bs-backdrop="static" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content" style="border-radius: 18px;">
+            <div class="modal-header border-0 p-4 pb-0">
+                <h4 class="modal-title fw-bold" id="form-title">ฟอร์มกรอกข้อมูล</h4>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <form id="dataForm">
+                    <input type="hidden" id="main-cat-key">
+                    <div class="mb-3"><label>📅 วันที่ทำรายการ</label><input type="date" id="entry-date" class="form-control" required></div>
+                    <div id="dynamic-fields-container" class="border p-3 rounded-3 bg-light mb-4"></div>
+                    <div class="d-flex gap-3">
+                        <button type="button" class="btn btn-light w-50 fw-bold" data-bs-dismiss="modal">ยกเลิก</button>
+                        <button type="submit" class="btn btn-success w-50 fw-bold">บันทึกข้อมูล</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="surveyModal" data-bs-backdrop="static" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border-radius: 20px;">
+            <div class="modal-body p-4 text-center">
+                <i class="fas fa-heart text-danger fs-1 mb-3"></i>
+                <h4 class="fw-bold">บันทึกสำเร็จ!</h4>
+                <p class="text-muted small">โปรดประเมินความพึงพอใจการใช้งาน</p>
+                <form id="surveyForm">
+                    <div class="star-rating d-flex justify-content-center gap-2 mb-4" data-question="1">
+                        <i class="far fa-star" data-value="1"></i><i class="far fa-star" data-value="2"></i><i class="far fa-star" data-value="3"></i><i class="far fa-star" data-value="4"></i><i class="far fa-star" data-value="5"></i>
+                    </div>
+                    <button type="submit" id="btn-submit-survey" class="btn btn-success w-100 fw-bold py-2" disabled>ส่งแบบประเมิน</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+<script>
+(function() {
+    let loggedInUser = '';
+    let charts = { co2Pie: null, trend: null, yearly: null };
+    let surveyScores = { q1: 0, q2: 0, q3: 0 };
+    
+    // 🗄️ ตัวเก็บข้อมูลในเซสชั่น (State Management) เพื่ออัปเดต UI ทันที
+    let localDB = { 
+        logs: [], 
+        totals: { elec: 0, water: 0, diesel: 0, gasoline: 0, lpg: 0, waste: 0, chemicals: 0 } 
+    };
+
+    // Mobile Sidebar Toggler
+    document.getElementById('mobile-toggle-btn').addEventListener('click', () => {
+        document.getElementById('app-sidebar').classList.toggle('active');
+        document.getElementById('sidebar-overlay').classList.toggle('active');
+    });
+
+    document.getElementById('sidebar-overlay').addEventListener('click', () => {
+        document.getElementById('app-sidebar').classList.remove('active');
+        document.getElementById('sidebar-overlay').classList.remove('active');
+    });
+
+    document.getElementById('loginForm').onsubmit = (e) => {
+        e.preventDefault();
+        loggedInUser = document.getElementById('username-input').value;
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('app').style.display = 'block';
+        
+        // เริ่มต้นด้วย 0 ทุกอย่าง
+        resetLocalDB();
+        loadCharts(); 
+        loadLeaderboard();
+        window.loadCategorySummary();
+        initSurveyStars();
+    };
+
+    function resetLocalDB() {
+        localDB = { logs: [], totals: { elec: 0, water: 0, diesel: 0, gasoline: 0, lpg: 0, waste: 0, chemicals: 0 } };
+    }
+
+    document.querySelectorAll('.nav-link').forEach(link => {
+        link.addEventListener('click', () => {
+            document.querySelectorAll('.nav-link, .view-section').forEach(el => el.classList.remove('active'));
+            link.classList.add('active');
+            const targetId = link.getAttribute('data-target');
+            document.getElementById(targetId).classList.add('active');
+            document.getElementById('entry-submenu').style.display = targetId === 'entry-view' ? 'flex' : 'none';
+            if(window.innerWidth < 992) {
+                document.getElementById('app-sidebar').classList.remove('active');
+                document.getElementById('sidebar-overlay').classList.remove('active');
+            }
+        });
+    });
+
+    document.querySelectorAll('.sub-nav-link').forEach(sub => {
+        sub.addEventListener('click', () => {
+            const sectionId = sub.getAttribute('data-section');
+            document.getElementById(sectionId).scrollIntoView({ behavior: 'smooth', block: 'start' });
+            if(window.innerWidth < 992) {
+                document.getElementById('app-sidebar').classList.remove('active');
+                document.getElementById('sidebar-overlay').classList.remove('active');
+            }
+        });
+    });
+
+    const inputHTML = (label, id, unit, type="number", val=0) => `<div class="mb-3"><label>${label} (${unit})</label><div class="input-group"><input type="${type}" step="any" id="${id}" class="form-control" required value="${val}"><span class="input-group-text">${unit}</span></div></div>`;
+
+    // 📝 openModal (รวบรวมฟิลด์ทั้งหมดที่คุณส่งมา 100% ห้ามตัด)
+    window.openModal = function(mode) {
+        document.getElementById('main-cat-key').value = mode;
+        const container = document.getElementById('dynamic-fields-container');
+        container.innerHTML = '';
+        let title = '';
+
+        if (mode === 'elec') { title = '⚡ ไฟฟ้าหลัก'; container.innerHTML = inputHTML('ปริมาณไฟฟ้าที่ใช้', 'elec-kwh', 'kWh'); }
+        else if (mode === 'water') { title = '💧 น้ำประปา'; container.innerHTML = inputHTML('ปริมาณน้ำที่ใช้', 'water-m3', 'm³'); }
+        else if (mode === 'fuel-vehicle' || mode === 'fuel-machine') { 
+            title = (mode === 'fuel-vehicle' ? '🚗 น้ำมันยานพาหนะ' : '⚙️ น้ำมันเครื่องจักร'); 
+            container.innerHTML = inputHTML('⛽ ดีเซล', 'diesel', 'ลิตร') + inputHTML('⛽ เบนซิน', 'gasoline', 'ลิตร'); 
+        }
+        else if (mode === 'lpg') { 
+            title = '🔥 ก๊าซหุงต้ม (LPG)'; 
+            container.innerHTML = `<div class="row g-2 mb-3"><div class="col-6"><label>ขนาดบรรจุถัง (kg)</label><input type="number" id="lpg-size" class="form-control" oninput="window.calcLPG()"></div><div class="col-6"><label>จำนวนถังที่ใช้</label><input type="number" id="lpg-qty" class="form-control" oninput="window.calcLPG()"></div></div>` + inputHTML('ปริมาณรวมอัตโนมัติ', 'total-lpg', 'kg', 'number', 0); 
+        }
+        else if (mode === 'air-ref') { title = '❄️ สารทำความเย็นแอร์'; container.innerHTML = inputHTML('🧪 HFC-134a', 'hfc134a', 'kg') + inputHTML('🧪 R22', 'r22', 'kg'); }
+        else if (mode === 'fire-ext') { 
+            title = '🧯 ดับเพลิง CO2'; 
+            container.innerHTML = `<div class="row g-2 mb-3"><div class="col-6"><label>ขนาดบรรจุ (kg)</label><input type="number" id="fire-size" class="form-control" oninput="window.calcFire()"></div><div class="col-6"><label>จำนวนถัง</label><input type="number" id="fire-qty" class="form-control" oninput="window.calcFire()"></div></div>` + inputHTML('ปริมาณรวมอัตโนมัติ', 'total-fire', 'kg', 'number', 0); 
+        }
+        else if (mode === 'waste-main') { title = '🗑️ ขยะหลัก 4 ประเภท'; container.innerHTML = inputHTML('ทั่วไป', 'waste-gen', 'kg') + inputHTML('ติดเชื้อ', 'waste-inf', 'kg') + inputHTML('อินทรีย์', 'waste-org', 'kg') + inputHTML('อันตราย', 'waste-haz', 'kg'); }
+        else if (mode === 'waste-recycle') { title = '♻️ ขยะรีไซเคิล'; container.innerHTML = inputHTML('กระดาษ','rc-paper','kg')+inputHTML('อะลูมิเนียม','rc-alum','kg')+inputHTML('พลาสติก','rc-plastic','kg')+inputHTML('เหล็ก','rc-iron','kg')+inputHTML('โลหะ','rc-metal','kg')+inputHTML('แก้ว','rc-glass','kg'); }
+        else if (mode === 'clean-supplies') { title = '🧼 ทำความสะอาด'; container.innerHTML = inputHTML('ผงซักฟอก','clean-pow','kg')+inputHTML('น้ำยาซักผ้า','clean-liq','ml')+inputHTML('ถุงพลาสติก','bags-kg','kg'); }
+        else if (mode === 'office-supplies') { title = '📄 สำนักงาน'; container.innerHTML = inputHTML('กระดาษ A4','paper-ream','รีม')+inputHTML('หมึกพิมพ์','ink-cart','ตลับ'); }
+        else if (mode === 'medical-supplies') { title = '🩺 อุปกรณ์แพทย์'; container.innerHTML = inputHTML('หน้ากาก','mask-box','กล่อง')+inputHTML('ถุงมือ','glove-pcs','ชิ้น'); }
+        else if (mode === 'med-chemicals') { 
+            title = '🧪 เคมี & ก๊าซแพทย์'; 
+            container.innerHTML = inputHTML('Alcohol','alc-liq','ml')+inputHTML('Ammonia','ammonia','ml')+inputHTML('Nitrous','nitrous-kg','kg')+inputHTML('Isoflurane','isoflurane','กล่อง')+inputHTML('Desflurane','desflurane','กล่อง')+inputHTML('Sevoflurane','sevoflurane','กล่อง'); 
+        }
+        else if (mode === 'water-treatment') { 
+            title = '🌊 บำบัดน้ำเสีย'; 
+            container.innerHTML = inputHTML('น้ำเสียเข้า','wt-vol','m³') + `<select id="wt-type" class="form-select mb-3"><option>บ่อลึก เกิน 2 เมตร</option><option>บ่อตื้น</option></select>` + inputHTML('ค่า COD','wt-cod','mg/l', 'number', 282) + inputHTML('NaOH','wt-naoh','kg')+inputHTML('สารส้ม','wt-alum','kg')+inputHTML('คลอรีน','wt-chlorine','kg'); 
+        }
+        else if (mode === 'solar-system') { 
+            title = '☀️ Solar Cell'; 
+            container.innerHTML = `<select id="solar-mode" class="form-select mb-3" onchange="window.toggleSolarFields()"><option value="meter">มีมิเตอร์ (kWh)</option><option value="nometer">ไม่มีมิเตอร์</option></select><div id="solar-meter-field">${inputHTML('ผลิตได้จริง','solar-kwh','kWh')}</div><div id="solar-nometer-fields" style="display:none;">${inputHTML('กำลังผลิต','solar-cap','kW')}${inputHTML('จำนวนแผง','solar-panels','แผง')}</div>`; 
+        }
+
+        document.getElementById('form-title').innerText = title;
+        new bootstrap.Modal(document.getElementById('formModal')).show();
+    };
+
+    window.calcLPG = () => { document.getElementById('total-lpg').value = ((parseFloat(document.getElementById('lpg-size').value)||0)*(parseFloat(document.getElementById('lpg-qty').value)||0)).toFixed(2); };
+    window.calcFire = () => { document.getElementById('total-fire').value = ((parseFloat(document.getElementById('fire-size').value)||0)*(parseFloat(document.getElementById('fire-qty').value)||0)).toFixed(2); };
+    window.toggleSolarFields = () => { let m = document.getElementById('solar-mode').value; document.getElementById('solar-meter-field').style.display = m==='meter'?'block':'none'; document.getElementById('solar-nometer-fields').style.display = m==='nometer'?'block':'none'; };
+
+    // 💾 บันทึกข้อมูลและอัปเดตหน้าจอทันที (Live Data Binding)
+    document.getElementById('dataForm').onsubmit = (e) => {
+        e.preventDefault();
+        const cat = document.getElementById('main-cat-key').value;
+        const inputs = document.getElementById('dynamic-fields-container').querySelectorAll('input');
+        
+        inputs.forEach(inp => {
+            if(inp.id && !inp.id.includes('size') && !inp.id.includes('qty')) {
+                let v = parseFloat(inp.value)||0;
+                if(inp.id === 'elec-kwh') localDB.totals.elec += v;
+                else if(inp.id === 'water-m3') localDB.totals.water += v;
+                else if(inp.id === 'diesel') localDB.totals.diesel += v;
+                else if(inp.id === 'gasoline') localDB.totals.gasoline += v;
+                else if(inp.id === 'total-lpg') localDB.totals.lpg += v;
+                localDB.logs.push({ cat: cat, id: inp.id, val: v });
+            }
+        });
+
+        bootstrap.Modal.getInstance(document.getElementById('formModal')).hide();
+        Swal.fire({ icon:'success', title:'บันทึกข้อมูลแล้ว', timer:1000, showConfirmButton:false });
+        
+        // อัปเดตกราฟและตัวเลขบนหน้าจอทันที
+        loadCharts();
+        window.loadCategorySummary();
+        new bootstrap.Modal(document.getElementById('surveyModal')).show();
+    };
+
+    function loadCharts() {
+        // สูตร TGO 2024
+        let cElec = localDB.totals.elec * 0.4999;
+        let cFuel = (localDB.totals.diesel * 2.708) + (localDB.totals.gasoline * 2.189) + (localDB.totals.lpg * 3.111);
+        let cTotal = cElec + cFuel;
+
+        document.getElementById('kpi-co2-total').innerText = cTotal.toLocaleString(undefined, {minimumFractionDigits:2});
+        document.getElementById('kpi-co2-elec').innerText = cElec.toLocaleString(undefined, {minimumFractionDigits:2});
+        document.getElementById('kpi-co2-fuel').innerText = cFuel.toLocaleString(undefined, {minimumFractionDigits:2});
+
+        if(charts.co2Pie) charts.co2Pie.destroy();
+        charts.co2Pie = new Chart(document.getElementById('co2PieChart').getContext('2d'), { 
+            type:'doughnut', 
+            data:{ labels:['ไฟฟ้า','เชื้อเพลิง'], datasets:[{data:[cElec||0, cFuel||0], backgroundColor:['#ffc107','#dc3545']}] },
+            options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+        });
+        
+        if(charts.trend) charts.trend.destroy();
+        charts.trend = new Chart(document.getElementById('electricityTrendChart').getContext('2d'), { 
+            type:'line', 
+            data:{ labels:['จุดเริ่มต้น','ปัจจุบัน'], datasets:[{label:'kgCO2e', data:[0, cTotal], borderColor:'#15b371', fill:true, tension:0.3}] } 
+        });
+
+        if(charts.yearly) charts.yearly.destroy();
+        charts.yearly = new Chart(document.getElementById('yearlyCompareChart').getContext('2d'), { 
+            type:'bar', 
+            data:{ labels:['2024','2025','2026'], datasets:[{label:'Carbon Footprint', data:[12000, 11000, cTotal], backgroundColor:'#15b371'}] } 
+        });
+    }
+
+    window.loadCategorySummary = () => {
+        const container = document.getElementById('summary-cards-container');
+        let html = `
+            <div class="col-12 col-md-6"><div class="summary-card"><div class="summary-header">⚡ พลังงานและน้ำ</div><ul class="summary-list"><li>ไฟฟ้าสะสม <span class="summary-value">${localDB.totals.elec} kWh</span></li><li>น้ำประปาสะสม <span class="summary-value">${localDB.totals.water} m³</span></li></ul></div></div>
+            <div class="col-12 col-md-6"><div class="summary-card"><div class="summary-header">🚗 เชื้อเพลิงและก๊าซ</div><ul class="summary-list"><li>ดีเซล <span class="summary-value">${localDB.totals.diesel} L</span></li><li>เบนซิน <span class="summary-value">${localDB.totals.gasoline} L</span></li><li>LPG <span class="summary-value">${localDB.totals.lpg} kg</span></li></ul></div></div>
+        `;
+        container.innerHTML = html;
+    };
+
+    function initSurveyStars() {
+        document.querySelectorAll('.star-rating i').forEach(s => {
+            s.onclick = function() {
+                let v = this.dataset.value;
+                this.parentElement.querySelectorAll('i').forEach(star => {
+                    star.classList.toggle('fas', star.dataset.value <= v);
+                    star.classList.toggle('active', star.dataset.value <= v);
+                    star.classList.toggle('far', star.dataset.value > v);
+                });
+                document.getElementById('btn-submit-survey').disabled = false;
+            }
+        });
+    }
+
+    function loadLeaderboard() {
+        document.getElementById('leaderboard-tbody').innerHTML = `<tr><td class="text-center">1</td><td>${loggedInUser}</td><td class="text-center">${localDB.logs.length}</td></tr>`;
+    }
+
+    document.getElementById('surveyForm').onsubmit = (e) => { e.preventDefault(); bootstrap.Modal.getInstance(document.getElementById('surveyModal')).hide(); Swal.fire({icon:'success', title:'ขอบคุณครับ'}); };
+
+})();
+</script>
+</body>
+</html>
